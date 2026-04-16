@@ -5,9 +5,6 @@ import java.util.concurrent.*;
 
 public class World {
     public BVHTree treeRoot;
-    Body[][] bodyGrid;
-    int[] bodyGridLength;
-    int gridSize=128;
     List<Body> bodies;
     List<Body> bodiesToAdd;
     List<Collision> collisions;
@@ -24,11 +21,6 @@ public class World {
         threads=12;
         executor= Executors.newFixedThreadPool(threads);
         profiler=new Profiler();
-        bodyGrid=new Body[gridSize*gridSize][];
-        bodyGridLength=new int[gridSize*gridSize];
-        for ( int i = 0; i < bodyGrid.length; i++ ) {
-            bodyGrid[i]=new Body[2];
-        }
     }
     public void step(){
         profiler.start("integrate");
@@ -71,81 +63,6 @@ public class World {
         profiler.end("move tree");
 
         ConcurrentLinkedQueue<Tuple<Body,Body>> intersectPairsQueue=new ConcurrentLinkedQueue<>();
-//        profiler.start("broad phase");
-//        double areaSize=32;
-//        for ( int i = 0; i < bodyGrid.length; i++ ) {
-//            bodyGridLength[i]=0;
-//        }
-//        MultiThreadIteratorRunner.runMultithreading(threads,bodyGrid,(start,end)-> executor.submit(()->{
-//            for ( Body body:bodies ) {
-//                int minI= (int) Util.floor(body.aabb.minX/areaSize);
-//                int minJ= (int) Util.floor(body.aabb.minY/areaSize);
-//                int maxI= (int) Util.floor(body.aabb.maxX/areaSize);
-//                int maxJ= (int) Util.floor(body.aabb.maxY/areaSize);
-//                for ( int j = minI; j <= maxI; j++ ) {
-//                    for ( int k = minJ; k <= maxJ; k++ ) {
-//                        int index=Util.mod(k,gridSize)*gridSize+Util.mod(j,gridSize);
-//                        if( index<start||end<=index) continue;
-//                        int length=bodyGridLength[index]++;
-//                        Body[] bodyGridCell=bodyGrid[index];
-//                        int bodyGridCellSize=bodyGridCell.length;
-//                        if(length>=bodyGridCellSize){
-//                            Body[] newCell=new Body[bodyGridCellSize*2];
-//                            bodyGrid[index]=newCell;
-//                            System.arraycopy(bodyGridCell,0,newCell,0,bodyGridCellSize);
-//                            newCell[length]=body;
-//                        }else
-//                            bodyGridCell[length]=body;
-//                    }
-//                }
-//            }
-//        }));
-//        ConcurrentLinkedQueue<Collision> collisions1=new ConcurrentLinkedQueue<>();
-//        MultiThreadIteratorRunner.runMultithreading(threads,bodyGrid,(start,end)->executor.submit(()->{
-//            Set<Long> collidedPair=new HashSet<>();
-//            for ( int i = start; i < end; i++ ) {
-//                int length=bodyGridLength[i];
-//                Body[] bodyGridCell=bodyGrid[i];
-//                for ( int j = 0; j < length - 1; j++ ) {
-//                    Body a=bodyGridCell[j];
-//                    for ( int k = j+1; k < length; k++ ) {
-//                        Body b=bodyGridCell[k];
-//                        if(a.invMass==0&&b.invMass==0) continue;
-//                        long id=a.id|b.id<<32L;
-//                        if(collidedPair.contains(id)) continue;
-//                        if(!a.aabb.intersectWithAABB(b.aabb)) continue;
-//                        collidedPair.add(id);
-//                        intersectPairsQueue.add(new Tuple<>(a,b));
-////                        Collision collision=Collision.collideBodies(a,b);
-////                        if(collision!=null)
-////                            collisions1.add(collision);
-//                    }
-//                }
-//            }
-//        }));
-//        Set<Long> collidedPair=new HashSet<>();
-//        List<Tuple<Body,Body>> intersectPair=new ArrayList<>();
-//        for ( Tuple<Body,Body> collision:intersectPairsQueue ){
-//            long id=collision.a.id|collision.b.id<<32L;
-//            if(!collidedPair.contains(id)){
-//                intersectPair.add(collision);
-//                collidedPair.add(id);
-//            }
-//        }
-//        profiler.end("broad phase");
-//        profiler.start("narrow phase");
-//        ConcurrentLinkedQueue<Collision> collisionConcurrentLinkedQueue=new ConcurrentLinkedQueue<>();
-//        collisions.clear();
-//        MultiThreadIteratorRunner.runMultithreading(threads,intersectPair,(start,end)->executor.submit(()->{
-//            for ( int i = start; i < end; i++ ) {
-//                Tuple<Body,Body> pair=intersectPair.get(i);
-//                Collision collision=Collision.collideBodies(pair.a,pair.b);
-//                if(collision!=null)
-//                    collisionConcurrentLinkedQueue.add(collision);
-//            }
-//            }));
-//        collisions=new ArrayList<>(collisionConcurrentLinkedQueue);
-//        profiler.end("narrow phase");
 
         profiler.start("broad phase");
         MultiThreadIteratorRunner.runMultithreading(threads,bodies,(start,end)-> executor.submit(()->{
@@ -248,54 +165,6 @@ public class World {
     }
 
     public void create() {
-//        int size = 1147483647; // 2^31 - 1
-//        int[] array = new int[size];
-//
-//        for (int i = 0; i < size; i++) {
-//            array[i] = i;
-//        }
-//
-//        int threads = 1;
-//
-//        int chunkSize = size / threads;
-//
-//        multiply(threads,chunkSize,size,array);
-//
-//        for (int i = 0; i < size; i++) {
-//            array[i] = i;
-//        }
-//
-//        multiply(threads,chunkSize,size,array);
-
-    }
-    public static void multiply(int threads,int chunkSize,int size,int[] array){
-        ExecutorService executor = Executors.newFixedThreadPool(threads);
-
-        long processStart = System.nanoTime();
-
-
-
-        for (int t = 0; t < threads; t++) {
-            int start = t * chunkSize;
-            int end = (t == threads - 1) ? size : start + chunkSize;
-
-            executor.submit(() -> {
-                for (int i = start; i < end; i++) {
-                    array[i] *= 2;
-                }
-            });
-        }
-        executor.shutdown();
-        try {
-            executor.awaitTermination(Long.MAX_VALUE, TimeUnit.NANOSECONDS);
-        } catch (InterruptedException e) {
-            throw new RuntimeException(e);
-        }
-        long processEnd = System.nanoTime();
-
-        double processTimeSec = (processEnd - processStart) / 1_000_000.0;
-
-        System.out.println("Parallel processing time: " + processTimeSec + " ms");
     }
 }
 class PhysicsContext{
